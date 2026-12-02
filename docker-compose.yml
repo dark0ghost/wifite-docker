@@ -4,7 +4,7 @@ services:
   wifite:
     build:
       context: .
-      dockerfile: ${DOCKERFILE:-Dockerfile-amd64}
+      dockerfile: Dockerfile
     container_name: wifite
     restart: "no"
     network_mode: host
