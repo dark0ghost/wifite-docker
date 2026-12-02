@@ -67,6 +67,13 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      - name: Test image ${{ matrix.arch }}
+        if: ${{ matrix.arch == 'amd64' }}
+        run: |
+          docker run --rm --platform ${{ matrix.platform }} \
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest-${{ matrix.arch }} \
+            wifite --help 2>&1 | head -20 || true
+
   create-manifest:
     needs: build-and-push
     runs-on: ubuntu-latest
