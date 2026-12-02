@@ -5,6 +5,10 @@ on:
     # Runs every Monday at 03:00 UTC
     - cron: '0 3 * * 1'
   workflow_dispatch: # Allow manual trigger
+  release:
+    types: [ published ]
+  push:
+    branches: [ main, master ]
 
 permissions:
   contents: read
@@ -17,19 +21,12 @@ env:
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
-    outputs:
-      date_tag: ${{ steps.date.outputs.DATE_TAG }}
-    strategy:
-      matrix:
-        include:
-          - platform: linux/amd64
-            platform_arch: amd64
-          - platform: linux/arm64
-            platform_arch: arm64
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -53,53 +50,35 @@ jobs:
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
             type=raw,value=${{ steps.date.outputs.DATE_TAG }}
+            type=semver,pattern={{version}},enable=${{ startsWith(github.ref, 'refs/tags/v') }}
+            type=sha
 
-      - name: Build and push Docker image
+      # A single buildx invocation with multiple platforms publishes one
+      # multi-arch manifest automatically - no `docker manifest create` needed.
+      - name: Build and push multi-arch image (amd64 + arm64)
         uses: docker/build-push-action@v5
         with:
           context: .
           file: Dockerfile
-          platforms: ${{ matrix.platform }}
+          platforms: linux/amd64,linux/arm64
           push: true
-          tags: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest-${{ matrix.platform_arch }}
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.date.outputs.DATE_TAG }}-${{ matrix.platform_arch }}
+          tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          # Keep the registry manifest a plain image index (no attestation
+          # manifests), so the output stays clean for all Docker clients.
+          provenance: false
+          sbom: false
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Test image amd64
-        if: ${{ matrix.platform == 'linux/amd64' }}
+      - name: Smoke test pushed image (amd64)
         run: |
           docker run --rm --platform linux/amd64 \
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest-${{ matrix.platform_arch }} \
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.date.outputs.DATE_TAG }} \
             wifite --help 2>&1 | head -20 || true
 
-  create-manifest:
-    needs: build-and-push
-    runs-on: ubuntu-latest
-    steps:
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Log in to GitHub Container Registry
-        uses: docker/login-action@v3
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Create and push multi-arch manifest for latest
+      - name: Smoke test pushed image (arm64)
         run: |
-          docker manifest create ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest \
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest-amd64 \
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest-arm64
-          docker manifest push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
-
-      - name: Create and push multi-arch manifest for date tag
-        run: |
-          DATE_TAG=${{ needs.build-and-push.outputs.date_tag }}
-          docker manifest create ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${DATE_TAG} \
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${DATE_TAG}-amd64 \
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${DATE_TAG}-arm64
-          docker manifest push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${DATE_TAG}
+          docker run --rm --platform linux/arm64 \
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.date.outputs.DATE_TAG }} \
+            wifite --help 2>&1 | head -20 || true

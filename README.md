@@ -14,8 +14,7 @@
 
 ## BADGES
 
-[![Create and publish a Docker image amd64](https://github.com/dark0ghost/wifite-docker/actions/workflows/build-docker.yml/badge.svg)](https://github.com/dark0ghost/wifite-docker/actions/workflows/build-docker.yml)
-[![Create and publish a Docker image amd64](https://github.com/dark0ghost/wifite-docker/actions/workflows/build-docker.yml/badge.svg)](https://github.com/dark0ghost/wifite-docker/actions/workflows/build-docker.yml)
+[![Build and Publish Docker Images](https://github.com/dark0ghost/wifite-docker/actions/workflows/docker-publish.yml/badge.svg)](https://github.com/dark0ghost/wifite-docker/actions/workflows/docker-publish.yml)
 
 ## INTRODUCTION
 
@@ -54,8 +53,7 @@ services:
   wifite:
     build:
       context: .
-      dockerfile:
-        Dockerfile-amd64
+      dockerfile: Dockerfile
     container_name: wifite
     restart: "no"
     network_mode: host

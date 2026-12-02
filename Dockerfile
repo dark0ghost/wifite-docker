@@ -1,4 +1,4 @@
-FROM --platform=linux/amd64 parrotsec/core:latest
+FROM parrotsec/core:latest
 
 LABEL authors="https://www.oda-alexandre.com"
 LABEL authors="https://dark0ghost.github.io/"
