@@ -17,6 +17,8 @@ env:
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
+    outputs:
+      date_tag: ${{ steps.date.outputs.DATE_TAG }}
     strategy:
       matrix:
         arch:
@@ -44,6 +46,10 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Generate date tag
+        id: date
+        run: echo "DATE_TAG=$(date -u +'%Y%m%d')" >> $GITHUB_OUTPUT
+
       - name: Extract metadata for Docker
         id: meta
         uses: docker/metadata-action@v5
@@ -51,7 +57,7 @@ jobs:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
-            type=schedule,pattern={{date 'YYYYMMDD'}}
+            type=raw,value=${{ steps.date.outputs.DATE_TAG }}
 
       - name: Build and push Docker image for ${{ matrix.arch }}
         uses: docker/build-push-action@v5
@@ -62,7 +68,7 @@ jobs:
           push: true
           tags: |
             ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest-${{ matrix.arch }}
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:$(date -u +'%Y%m%d')-${{ matrix.arch }}
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.date.outputs.DATE_TAG }}-${{ matrix.arch }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
@@ -97,7 +103,7 @@ jobs:
 
       - name: Create and push multi-arch manifest for date tag
         run: |
-          DATE_TAG=$(date -u +'%Y%m%d')
+          DATE_TAG=${{ needs.build-and-push.outputs.date_tag }}
           docker manifest create ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${DATE_TAG} \
             ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${DATE_TAG}-amd64 \
             ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${DATE_TAG}-arm64
