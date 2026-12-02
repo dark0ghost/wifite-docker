@@ -1,5 +1,4 @@
-ARG ARCH=arm64
-FROM --platform=linux/$ARCH parrotsec/core:rolling-arm64
+FROM --platform=linux/arm64 parrotsec/core:rolling
 
 LABEL authors="https://www.oda-alexandre.com"
 LABEL authors="https://dark0ghost.github.io/"
