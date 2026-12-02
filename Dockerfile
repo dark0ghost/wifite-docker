@@ -28,11 +28,6 @@ RUN echo -e '\033[36;1m ******* INSTALL BASE PACKAGES ******** \033[0m' && \
     pkg-config && \
     rm -rf /var/lib/apt/lists/*
 
-RUN echo -e '\033[36;1m ******* ADD KALI REPOSITORY ******** \033[0m' && \
-    echo 'deb https://http.kali.org/kali kali-rolling main contrib non-free non-free-firmware' > /etc/apt/sources.list.d/kali.list && \
-    echo 'deb-src https://http.kali.org/kali kali-rolling main contrib non-free non-free-firmware' >> /etc/apt/sources.list.d/kali.list && \
-    wget -q -O - https://archive.kali.org/archive-key.asc | gpg --dearmor > /etc/apt/trusted.gpg.d/kali-archive-keyring.gpg
-
 RUN echo -e '\033[36;1m ******* UPDATE & INSTALL WIFI TOOLS ******** \033[0m' && \
     apt update && apt install -y \
     net-tools \
