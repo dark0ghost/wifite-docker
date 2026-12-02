@@ -1,4 +1,4 @@
-FROM --platform=linux/amd64 parrotsec/core:rolling
+FROM --platform=linux/amd64 parrotsec/core:latest
 
 LABEL authors="https://www.oda-alexandre.com"
 LABEL authors="https://dark0ghost.github.io/"
@@ -7,7 +7,7 @@ ENV USER=wifite
 ENV HOME=/home/${USER}
 ENV DEBIAN_FRONTEND=noninteractive
 
-RUN echo -e '\033[36;1m ******* update info ******** \033[0m' && parrot-upgrade
+RUN echo -e '\033[36;1m ******* update info ******** \033[0m' && apt update
 
 RUN echo -e '\033[36;1m ******* INSTALL BASE PACKAGES ******** \033[0m' && \
     apt update && apt install --no-install-recommends -y \
