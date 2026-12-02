@@ -21,16 +21,9 @@ jobs:
       date_tag: ${{ steps.date.outputs.DATE_TAG }}
     strategy:
       matrix:
-        arch:
-          - amd64
-          - arm64
-        include:
-          - arch: amd64
-            dockerfile: Dockerfile-amd64
-            platform: linux/amd64
-          - arch: arm64
-            dockerfile: Dockerfile-arm64
-            platform: linux/arm64
+        platform:
+          - linux/amd64
+          - linux/arm64
 
     steps:
       - name: Checkout repository
@@ -59,25 +52,25 @@ jobs:
             type=raw,value=latest,enable={{is_default_branch}}
             type=raw,value=${{ steps.date.outputs.DATE_TAG }}
 
-      - name: Build and push Docker image for ${{ matrix.arch }}
+      - name: Build and push Docker image
         uses: docker/build-push-action@v5
         with:
           context: .
-          file: ${{ matrix.dockerfile }}
+          file: Dockerfile
           platforms: ${{ matrix.platform }}
           push: true
           tags: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest-${{ matrix.arch }}
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.date.outputs.DATE_TAG }}-${{ matrix.arch }}
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest-${{ matrix.platform }}
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.date.outputs.DATE_TAG }}-${{ matrix.platform }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Test image ${{ matrix.arch }}
-        if: ${{ matrix.arch == 'amd64' }}
+      - name: Test image amd64
+        if: ${{ matrix.platform == 'linux/amd64' }}
         run: |
-          docker run --rm --platform ${{ matrix.platform }} \
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest-${{ matrix.arch }} \
+          docker run --rm --platform linux/amd64 \
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest-linux/amd64 \
             wifite --help 2>&1 | head -20 || true
 
   create-manifest:
@@ -97,14 +90,14 @@ jobs:
       - name: Create and push multi-arch manifest for latest
         run: |
           docker manifest create ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest \
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest-amd64 \
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest-arm64
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest-linux/amd64 \
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest-linux/arm64
           docker manifest push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
 
       - name: Create and push multi-arch manifest for date tag
         run: |
           DATE_TAG=${{ needs.build-and-push.outputs.date_tag }}
           docker manifest create ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${DATE_TAG} \
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${DATE_TAG}-amd64 \
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${DATE_TAG}-arm64
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${DATE_TAG}-linux/amd64 \
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${DATE_TAG}-linux/arm64
           docker manifest push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${DATE_TAG}
