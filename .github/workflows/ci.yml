@@ -1,0 +1,76 @@
+name: CI - PR Checks
+
+on:
+  pull_request:
+    branches: [main, master]
+  push:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+jobs:
+  lint-dockerfile:
+    name: Lint Dockerfile
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run hadolint
+        uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: Dockerfile
+          failure-threshold: error
+
+  build-test:
+    name: Build & Test (no push)
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - platform: linux/amd64
+            platform_arch: amd64
+          - platform: linux/arm64
+            platform_arch: arm64
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build image for ${{ matrix.platform }}
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: Dockerfile
+          platforms: ${{ matrix.platform }}
+          push: false
+          load: true
+          tags: wifite-test:${{ matrix.platform_arch }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Test wifite binary
+        run: |
+          docker run --rm --platform ${{ matrix.platform }} \
+            wifite-test:${{ matrix.platform_arch }} \
+            wifite --help 2>&1 | head -30
+
+      - name: Test core tools
+        run: |
+          docker run --rm --platform ${{ matrix.platform }} \
+            wifite-test:${{ matrix.platform_arch }} \
+            bash -c "which aircrack-ng airodump-ng aireplay-ng hcxpcapngtool hcxdumptool hashcat reaver bully pixiewps tshark macchanger iw wifite"
+
+      - name: Check Python version
+        run: |
+          docker run --rm --platform ${{ matrix.platform }} \
+            wifite-test:${{ matrix.platform_arch }} \
+            python3 --version
+
+      - name: Check image size
+        run: |
+          docker images wifite-test:${{ matrix.platform_arch }} --format "table {{.Repository}}\t{{.Tag}}\t{{.Size}}"
